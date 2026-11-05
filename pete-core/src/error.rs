@@ -1,4 +1,4 @@
-enum PeteError {
+pub enum PeteError {
     Connection,
     ModelNotFound,
     Timeout,
