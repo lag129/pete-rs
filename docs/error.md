@@ -1,7 +1,8 @@
-# exception
+# error
 
-- `PeteException`
+- `PeteError`
     - `Connection`
     - `ModelNotFound`
     - `Timeout`
+    - `Database`
     - `Initialization`
