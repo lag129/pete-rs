@@ -1,10 +1,14 @@
 use rusqlite::{Connection, Result, Row, named_params};
+use serde::Serialize;
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct History {
+    #[serde(skip)]
     pub id: i64,
     pub role: String,
     pub content: String,
+
+    #[serde(rename = "created_at")]
     pub timestamp: String,
 }
 
