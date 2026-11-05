@@ -1,0 +1,3 @@
+[workspace]
+members = ["pete-cli","pete-core"]
+resolver = "3"
