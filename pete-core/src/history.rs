@@ -1,6 +1,9 @@
 use rusqlite::{Connection, Result, Row, named_params};
 use serde::Serialize;
 
+pub const RECENT_LIMIT: usize = 6;
+pub const SEARCH_LIMIT: usize = 10;
+
 #[derive(Debug, Serialize)]
 pub struct History {
     #[serde(skip)]
@@ -33,11 +36,12 @@ pub fn get_recent(conn: &Connection) -> Result<Vec<History>> {
                     SELECT id, role, content, created_at
                         FROM history
                         ORDER BY id DESC
-                        LIMIT 6)
+                        LIMIT :recent)
                     ORDER BY id ASC;",
     )?;
 
-    stmt.query_map([], from_row)?.collect()
+    stmt.query_map(named_params! { ":recent": RECENT_LIMIT }, from_row)?
+        .collect()
 }
 
 pub fn save(conn: &mut Connection, user: &str, assistant: &str) -> Result<()> {
@@ -69,13 +73,16 @@ pub fn search_by_keyword(conn: &Connection, keyword: &str) -> Result<Vec<History
                         SELECT id
                             FROM history
                             ORDER BY id DESC
-                            LIMIT 6)
+                            LIMIT :recent)
                 ORDER BY id DESC
-                LIMIT 10;",
+                LIMIT :limit;",
     )?;
 
-    stmt.query_map(named_params! { ":keyword": escaped }, from_row)?
-        .collect()
+    stmt.query_map(
+        named_params! { ":keyword": escaped, ":recent": RECENT_LIMIT, ":limit": SEARCH_LIMIT },
+        from_row,
+    )?
+    .collect()
 }
 
 fn from_row(row: &Row) -> Result<History> {

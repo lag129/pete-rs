@@ -69,7 +69,7 @@ fn search_history(conn: &Connection, args: &str) -> Result<String> {
 
     histories.sort_by(|a, b| b.id.cmp(&a.id));
     histories.dedup_by_key(|h| h.id);
-    histories.truncate(10);
+    histories.truncate(history::SEARCH_LIMIT);
 
     Ok(serde_json::to_string(&histories).unwrap_or_else(|_| "[]".to_string()))
 }
