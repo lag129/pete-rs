@@ -1,3 +1,61 @@
-fn main() {
-    println!("Hello, world!");
+use clap::Parser;
+use pete_core::{Pete, PeteError};
+use std::io;
+use std::io::Write;
+use std::process::ExitCode;
+
+#[derive(Parser)]
+struct Cli {
+    /// Model to use
+    #[arg(long)]
+    model: String,
+
+    /// URL of the local LLM
+    #[arg(long)]
+    url: String,
+}
+
+fn message(error: &PeteError) -> &'static str {
+    match error {
+        PeteError::Connection => "Could not connect to the local LLM.",
+        PeteError::ModelNotFound => "Model not found.",
+        PeteError::Timeout => "Timeout occurred while waiting for message.",
+        PeteError::Database => "Could not access the conversation history.",
+        PeteError::Initialization => "Could not start Pete.",
+    }
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+
+    let mut pete = match Pete::new(&cli.url, &cli.model) {
+        Ok(pete) => pete,
+        Err(error) => {
+            eprintln!("{}", message(&error));
+            return ExitCode::FAILURE;
+        }
+    };
+
+    loop {
+        print!("> ");
+        let _ = io::stdout().flush();
+
+        let mut line = String::new();
+        match io::stdin().read_line(&mut line) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+
+        let prompt = line.trim();
+        if prompt == "/exit" {
+            break;
+        }
+
+        match pete.chat(prompt) {
+            Ok(answer) => println!("{}", answer),
+            Err(error) => eprintln!("{}", message(&error)),
+        }
+    }
+
+    ExitCode::SUCCESS
 }

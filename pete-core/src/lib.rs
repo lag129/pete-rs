@@ -1,4 +1,4 @@
-use crate::error::PeteError;
+pub use crate::error::PeteError;
 use crate::llm::{Llm, Message};
 use rusqlite::Connection;
 use std::env;
