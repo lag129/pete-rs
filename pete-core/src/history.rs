@@ -18,7 +18,7 @@ pub fn create(conn: &Connection) -> Result<()> {
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 role        TEXT NOT NULL,
                 content     TEXT NOT NULL,
-                created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
         )",
         (),
     )?;
