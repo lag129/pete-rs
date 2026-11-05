@@ -1,4 +1,5 @@
 pub use crate::error::PeteError;
+use crate::history::Role;
 use crate::llm::{Llm, Message, Reply};
 use rusqlite::Connection;
 use std::env;
@@ -39,9 +40,9 @@ impl Pete {
         }];
 
         for h in history::get_recent(&self.conn)? {
-            messages.push(match h.role.as_str() {
-                "user" => Message::User { content: h.content },
-                _ => Message::Assistant(Reply {
+            messages.push(match h.role {
+                Role::User => Message::User { content: h.content },
+                Role::Assistant => Message::Assistant(Reply {
                     content: Some(h.content),
                     tool_calls: None,
                 }),

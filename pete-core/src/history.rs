@@ -1,4 +1,5 @@
-use rusqlite::{Connection, Result, Row, named_params};
+use rusqlite::types::Type;
+use rusqlite::{Connection, Error, Result, Row, named_params};
 use serde::Serialize;
 
 pub const RECENT_LIMIT: usize = 6;
@@ -8,11 +9,18 @@ pub const SEARCH_LIMIT: usize = 10;
 pub struct History {
     #[serde(skip)]
     pub id: i64,
-    pub role: String,
+    pub role: Role,
     pub content: String,
 
     #[serde(rename = "created_at")]
     pub timestamp: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    User,
+    Assistant,
 }
 
 pub fn create(conn: &Connection) -> Result<()> {
@@ -88,7 +96,17 @@ pub fn search_by_keyword(conn: &Connection, keyword: &str) -> Result<Vec<History
 fn from_row(row: &Row) -> Result<History> {
     Ok(History {
         id: row.get(0)?,
-        role: row.get(1)?,
+        role: match row.get::<_, String>(1)?.as_str() {
+            "user" => Role::User,
+            "assistant" => Role::Assistant,
+            _ => {
+                return Err(Error::FromSqlConversionFailure(
+                    1,
+                    Type::Text,
+                    "unknown".into(),
+                ));
+            }
+        },
         content: row.get(2)?,
         timestamp: row.get(3)?,
     })
