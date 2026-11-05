@@ -1,0 +1,84 @@
+use rusqlite::{Connection, Result, Row, named_params};
+
+#[derive(Debug)]
+pub struct History {
+    pub id: i64,
+    pub role: String,
+    pub content: String,
+    pub timestamp: String,
+}
+
+pub fn create(conn: &Connection) -> Result<()> {
+    conn.execute(
+        r"CREATE TABLE IF NOT EXISTS history (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                role        TEXT NOT NULL,
+                content     TEXT NOT NULL,
+                created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )",
+        (),
+    )?;
+
+    Ok(())
+}
+
+pub fn get_recent(conn: &Connection) -> Result<Vec<History>> {
+    let mut stmt = conn.prepare(
+        r"SELECT id, role, content, created_at
+                FROM (
+                    SELECT id, role, content, created_at
+                        FROM history
+                        ORDER BY id DESC
+                        LIMIT 6)
+                    ORDER BY id ASC;",
+    )?;
+
+    stmt.query_map([], from_row)?.collect()
+}
+
+pub fn save(conn: &mut Connection, user: &str, assistant: &str) -> Result<()> {
+    let tx = conn.transaction()?;
+
+    tx.execute(
+        "INSERT INTO history (role, content) VALUES ('user', ?1)",
+        (user,),
+    )?;
+    tx.execute(
+        "INSERT INTO history (role, content) VALUES ('assistant', ?1)",
+        (assistant,),
+    )?;
+
+    tx.commit()
+}
+
+pub fn search_by_keyword(conn: &Connection, keyword: &str) -> Result<Vec<History>> {
+    let escaped = keyword
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+
+    let mut stmt = conn.prepare(
+        r"SELECT id, role, content, created_at
+                FROM history
+                WHERE (content LIKE '%' || :keyword || '%' ESCAPE '\')
+                    AND id NOT IN (
+                        SELECT id
+                            FROM history
+                            ORDER BY id DESC
+                            LIMIT 6)
+                ORDER BY id DESC
+                LIMIT 10;",
+    )?;
+
+    stmt.query_map(named_params! { ":keyword": escaped }, from_row)?
+        .collect()
+}
+
+fn from_row(row: &Row) -> Result<History> {
+    Ok(History {
+        id: row.get(0)?,
+        role: row.get(1)?,
+        content: row.get(2)?,
+        timestamp: row.get(3)?,
+    })
+}
