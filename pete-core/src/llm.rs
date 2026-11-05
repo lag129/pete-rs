@@ -6,29 +6,29 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct Message {
-    pub role: String,
+#[derive(Debug, Serialize)]
+#[serde(tag = "role", rename_all = "lowercase")]
+pub enum Message {
+    System {
+        content: String,
+    },
+    User {
+        content: String,
+    },
+    Assistant(Reply),
+    Tool {
+        content: String,
+        tool_call_id: String,
+    },
+}
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Reply {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_calls: Option<Vec<ToolCall>>,
-
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tool_call_id: Option<String>,
-}
-
-impl Message {
-    pub fn new(role: &str, content: &str) -> Self {
-        Self {
-            role: role.to_string(),
-            content: Some(content.to_string()),
-            tool_calls: None,
-            tool_call_id: None,
-        }
-    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -63,7 +63,7 @@ struct ChatResponse {
 
 #[derive(Deserialize)]
 struct Choice {
-    message: Message,
+    message: Reply,
 }
 
 pub struct Llm {
@@ -91,7 +91,7 @@ impl Llm {
         })
     }
 
-    pub fn chat(&self, messages: &[Message], tools: Option<&[Value]>) -> Result<Message> {
+    pub fn chat(&self, messages: &[Message], tools: Option<&[Value]>) -> Result<Reply> {
         let request = ChatRequest {
             model: &self.model,
             messages,

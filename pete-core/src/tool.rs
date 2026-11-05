@@ -31,11 +31,9 @@ pub fn execute(conn: &Connection, call: &ToolCall) -> Result<Message> {
         None => "[]".to_string(),
     };
 
-    Ok(Message {
-        role: "tool".to_string(),
-        content: Some(content),
-        tool_calls: None,
-        tool_call_id: Some(call.id.clone()),
+    Ok(Message::Tool {
+        content,
+        tool_call_id: call.id.clone(),
     })
 }
 

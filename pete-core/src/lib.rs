@@ -1,5 +1,5 @@
 pub use crate::error::PeteError;
-use crate::llm::{Llm, Message};
+use crate::llm::{Llm, Message, Reply};
 use rusqlite::Connection;
 use std::env;
 use std::path::PathBuf;
@@ -34,12 +34,22 @@ impl Pete {
     }
 
     fn build_messages(&self, prompt: &str) -> rusqlite::Result<Vec<Message>> {
-        let mut messages = vec![Message::new("system", &self.soul)];
+        let mut messages = vec![Message::System {
+            content: self.soul.clone(),
+        }];
 
         for h in history::get_recent(&self.conn)? {
-            messages.push(Message::new(&h.role, &h.content));
+            messages.push(match h.role.as_str() {
+                "user" => Message::User { content: h.content },
+                _ => Message::Assistant(Reply {
+                    content: Some(h.content),
+                    tool_calls: None,
+                }),
+            });
         }
-        messages.push(Message::new("user", prompt));
+        messages.push(Message::User {
+            content: prompt.to_string(),
+        });
         Ok(messages)
     }
 
@@ -55,7 +65,7 @@ impl Pete {
                 .map(|call| tool::execute(&self.conn, call))
                 .collect::<rusqlite::Result<Vec<_>>>()?;
 
-            messages.push(reply);
+            messages.push(Message::Assistant(reply));
             messages.extend(results);
             reply = self.llm.chat(&messages, None)?;
         }
