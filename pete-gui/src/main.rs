@@ -1,31 +1,14 @@
-use gpui::*;
-use gpui_platform::application;
+use gpui_kit::init;
+use gpui_kit::{application, assets, open_window, AppContext, WindowOptions};
+use view::Pete;
 
-struct HelloWorld {
-    text: SharedString,
-}
-
-impl Render for HelloWorld {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .flex()
-            .bg(rgb(0x2e7d32))
-            .size_full()
-            .justify_center()
-            .items_center()
-            .text_xl()
-            .text_color(rgb(0xffffff))
-            .child(format!("Hello, {}!", &self.text))
-    }
-}
+mod view;
 
 fn main() {
-    application().run(|cx: &mut App| {
-        cx.open_window(WindowOptions::default(), |_, cx| {
-            cx.new(|_cx| HelloWorld {
-                text: "World".into(),
-            })
-        })
-        .unwrap();
+    application().with_assets(assets::Assets).run(|cx| {
+        init(cx);
+
+        open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Pete))
+            .expect("Failed to open window");
     });
 }
