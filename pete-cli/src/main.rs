@@ -1,7 +1,6 @@
 use clap::Parser;
 use pete_core::{Pete, PeteError};
-use std::io;
-use std::io::Write;
+use rustyline::DefaultEditor;
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -36,16 +35,15 @@ fn main() -> ExitCode {
         }
     };
 
-    loop {
-        print!("> ");
-        let _ = io::stdout().flush();
-
-        let mut line = String::new();
-        match io::stdin().read_line(&mut line) {
-            Ok(0) | Err(_) => break,
-            Ok(_) => {}
+    let mut editor = match DefaultEditor::new() {
+        Ok(editor) => editor,
+        Err(_) => {
+            eprintln!("{}", message(&PeteError::Initialization));
+            return ExitCode::FAILURE;
         }
+    };
 
+    while let Ok(line) = editor.readline("> ") {
         let prompt = line.trim();
         if prompt == "/exit" {
             break;
