@@ -50,7 +50,7 @@ pub fn execute(conn: &Connection, call: &ToolCall) -> Result<Message> {
     #[cfg(debug_assertions)]
     dbg!(&call.function);
 
-    let content = match Tool::from_name(&call.function.name) {
+    let content = match serde_json::from_value::<Tool>(json!(call.function.name)).ok() {
         Some(Tool::SearchHistory) => search_history(conn, &call.function.arguments)?,
         Some(Tool::Calculate) => calculate(&call.function.arguments),
         None => "[]".to_string(),
@@ -62,19 +62,11 @@ pub fn execute(conn: &Connection, call: &ToolCall) -> Result<Message> {
     })
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
 enum Tool {
     SearchHistory,
     Calculate,
-}
-
-impl Tool {
-    fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "search_history" => Some(Self::SearchHistory),
-            "calculate" => Some(Self::Calculate),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Deserialize)]
