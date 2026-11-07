@@ -6,6 +6,7 @@ use gpui_kit::component::input::{
     TextareaState,
 };
 use gpui_kit::component::message::{Message, MessageAlignment, MessageContent};
+use gpui_kit::component::text::TextView;
 use gpui_kit::component::{IconName, WindowExt, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
@@ -128,15 +129,24 @@ fn alert(error: &GuiError, window: &mut Window, cx: &mut App) {
     });
 }
 
-fn render_message(message: &ChatMessage) -> Message {
-    let (alignment, variant, text) = match message {
-        ChatMessage::Prompt(text) => (MessageAlignment::End, BubbleVariant::Filled, text),
-        ChatMessage::Answer(text) => (MessageAlignment::Start, BubbleVariant::Secondary, text),
+fn render_message(index: usize, message: &ChatMessage) -> Message {
+    let (alignment, variant, content) = match message {
+        ChatMessage::Prompt(text) => (
+            MessageAlignment::End,
+            BubbleVariant::Filled,
+            text.clone().into_any_element(),
+        ),
+        ChatMessage::Answer(text) => (
+            MessageAlignment::Start,
+            BubbleVariant::Secondary,
+            TextView::markdown(("answer", index), text.clone()).into_any_element(),
+        ),
     };
 
-    Message::new().alignment(alignment).content(
-        MessageContent::new().bubble(Bubble::new().with_variant(variant).child(text.clone())),
-    )
+    Message::new()
+        .flex_shrink_0()
+        .alignment(alignment)
+        .content(MessageContent::new().bubble(Bubble::new().with_variant(variant).child(content)))
 }
 
 impl Render for Chat {
@@ -153,7 +163,12 @@ impl Render for Chat {
                     .flex_1()
                     .gap_3()
                     .overflow_y_scroll()
-                    .children(self.messages.iter().map(render_message)),
+                    .children(
+                        self.messages
+                            .iter()
+                            .enumerate()
+                            .map(|(index, message)| render_message(index, message)),
+                    ),
             )
             .when_some(self.error.as_ref(), |this, error| {
                 this.child(Alert::error("send-error", message(error)))
