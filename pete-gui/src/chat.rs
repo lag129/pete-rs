@@ -1,4 +1,4 @@
-use crate::{GuiError, message, settings};
+use crate::{GuiError, settings};
 use gpui_kit::component::alert::Alert;
 use gpui_kit::component::bubble::{Bubble, BubbleVariant};
 use gpui_kit::component::input::{
@@ -10,15 +10,16 @@ use gpui_kit::component::text::TextView;
 use gpui_kit::component::{IconName, WindowExt, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
+    App, AppContext, Context, Entity, ImageSource, InteractiveElement, IntoElement, ParentElement,
+    Render, Resource, SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
 };
-use pete_core::{Pete, Role};
+use pete_core::{History, Pete, Role};
 use rust_i18n::t;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::mem;
 
-enum SendStatus {
-    Idle,
+enum Session {
+    Starting,
+    Idle(Box<Pete>),
     Sending,
 }
 
@@ -27,11 +28,19 @@ enum ChatMessage {
     Answer(SharedString),
 }
 
+impl From<History> for ChatMessage {
+    fn from(history: History) -> Self {
+        match history.role {
+            Role::User => Self::Prompt(history.content.into()),
+            Role::Assistant => Self::Answer(history.content.into()),
+        }
+    }
+}
+
 pub struct Chat {
-    pete: Option<Arc<Mutex<Pete>>>,
+    session: Session,
     messages: Vec<ChatMessage>,
     input: Entity<TextareaState>,
-    status: SendStatus,
     error: Option<GuiError>,
     _subscription: Subscription,
 }
@@ -52,10 +61,9 @@ impl Chat {
         });
 
         Self {
-            pete: None,
+            session: Session::Starting,
             messages: Vec::new(),
             input,
-            status: SendStatus::Idle,
             error: None,
             _subscription: subscription,
         }
@@ -66,7 +74,7 @@ impl Chat {
             Ok(Some(pete)) => self.set_pete(pete),
             Ok(None) => {
                 let chat = cx.entity();
-                settings::open(window, cx, move |pete, _, cx| {
+                settings::open(window, cx, move |pete, cx| {
                     chat.update(cx, |chat, cx| {
                         chat.set_pete(pete);
                         cx.notify();
@@ -79,55 +87,44 @@ impl Chat {
 
     fn set_pete(&mut self, pete: Pete) {
         match pete.history() {
-            Ok(history) => {
-                self.messages = history
-                    .into_iter()
-                    .map(|history| match history.role {
-                        Role::User => ChatMessage::Prompt(history.content.into()),
-                        Role::Assistant => ChatMessage::Answer(history.content.into()),
-                    })
-                    .collect()
-            }
-            Err(error) => self.error = Some(GuiError::Pete(error)),
+            Ok(history) => self.messages = history.into_iter().map(Into::into).collect(),
+            Err(error) => self.error = Some(error.into()),
         }
-        self.pete = Some(Arc::new(Mutex::new(pete)));
+        self.session = Session::Idle(Box::new(pete));
     }
 
     fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(pete) = self.pete.clone() else {
-            return;
-        };
-        if let SendStatus::Sending = self.status {
+        if !matches!(self.session, Session::Idle(_)) {
             return;
         }
-        let prompt = self.input.read(cx).value().trim().to_string();
+        let prompt: SharedString = self.input.read(cx).value().trim().to_string().into();
         if prompt.is_empty() {
             return;
         }
+        let Session::Idle(mut pete) = mem::replace(&mut self.session, Session::Sending) else {
+            return;
+        };
 
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
-        self.messages
-            .push(ChatMessage::Prompt(prompt.clone().into()));
-        self.status = SendStatus::Sending;
+        self.messages.push(ChatMessage::Prompt(prompt.clone()));
         self.error = None;
         cx.notify();
 
         cx.spawn(async move |this, cx| {
-            let result = cx
+            let (pete, result) = cx
                 .background_spawn(async move {
-                    pete.lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .chat(&prompt)
+                    let result = pete.chat(&prompt);
+                    (pete, result)
                 })
                 .await;
 
             _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(answer) => this.messages.push(ChatMessage::Answer(answer.into())),
-                    Err(error) => this.error = Some(GuiError::Pete(error)),
+                    Err(error) => this.error = Some(error.into()),
                 }
-                this.status = SendStatus::Idle;
+                this.session = Session::Idle(pete);
                 cx.notify();
             });
         })
@@ -136,7 +133,7 @@ impl Chat {
 }
 
 fn alert(error: &GuiError, window: &mut Window, cx: &mut App) {
-    let message = message(error);
+    let message = error.message();
     window.open_alert_dialog(cx, move |alert, _, _| {
         alert
             .title(message.clone())
@@ -153,7 +150,10 @@ fn render_message(index: usize, message: &ChatMessage) -> Message {
             Bubble::new()
                 .with_variant(BubbleVariant::Secondary)
                 .w_full()
-                .child(TextView::markdown(("answer", index), text.clone())),
+                .child(
+                    TextView::markdown(("answer", index), text.clone())
+                        .image_source(|_| ImageSource::Resource(Resource::Embedded("".into()))),
+                ),
         ),
     };
 
@@ -165,7 +165,7 @@ fn render_message(index: usize, message: &ChatMessage) -> Message {
 
 impl Render for Chat {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let sending = matches!(self.status, SendStatus::Sending);
+        let sending = matches!(self.session, Session::Sending);
 
         v_flex()
             .size_full()
@@ -185,7 +185,7 @@ impl Render for Chat {
                     ),
             )
             .when_some(self.error.as_ref(), |this, error| {
-                this.child(Alert::error("send-error", message(error)))
+                this.child(Alert::error("send-error", error.message()))
             })
             .child(
                 InputGroup::new("prompt")

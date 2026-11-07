@@ -1,15 +1,17 @@
 # 状態遷移
 
 ```rust
-enum SendStatus {
-    Idle,
+enum Session {
+    Starting,
+    Idle(Box<Pete>),
     Sending,
 }
 ```
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Idle
+    [*] --> Starting
+    Starting --> Idle: Peteを起動
     Idle --> Sending: 送信
     Sending --> Idle: 応答を受信
     Sending --> Idle: エラー

@@ -11,21 +11,29 @@ mod settings;
 
 rust_i18n::i18n!("locales", fallback = "en");
 
-pub enum GuiError {
+enum GuiError {
     Settings,
     Pete(PeteError),
 }
 
-pub fn message(error: &GuiError) -> SharedString {
-    match error {
-        GuiError::Settings => t!("error.settings"),
-        GuiError::Pete(PeteError::Connection) => t!("error.connection"),
-        GuiError::Pete(PeteError::ModelNotFound) => t!("error.model_not_found"),
-        GuiError::Pete(PeteError::Timeout) => t!("error.timeout"),
-        GuiError::Pete(PeteError::Database) => t!("error.database"),
-        GuiError::Pete(PeteError::Initialization) => t!("error.initialization"),
+impl From<PeteError> for GuiError {
+    fn from(error: PeteError) -> Self {
+        Self::Pete(error)
     }
-    .into()
+}
+
+impl GuiError {
+    fn message(&self) -> SharedString {
+        match self {
+            Self::Settings => t!("error.settings"),
+            Self::Pete(PeteError::Connection) => t!("error.connection"),
+            Self::Pete(PeteError::ModelNotFound) => t!("error.model_not_found"),
+            Self::Pete(PeteError::Timeout) => t!("error.timeout"),
+            Self::Pete(PeteError::Database) => t!("error.database"),
+            Self::Pete(PeteError::Initialization) => t!("error.initialization"),
+        }
+        .into()
+    }
 }
 
 fn main() {

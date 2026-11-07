@@ -1,4 +1,4 @@
-use crate::{GuiError, message};
+use crate::GuiError;
 use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputState};
@@ -12,12 +12,16 @@ use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 use std::env;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::PathBuf;
 
 pub const DEFAULT_FONT_SIZE: f32 = 16.;
 
 pub fn set_font_size(font_size: f32, cx: &mut App) {
     let font_size = font_size.clamp(10., 32.);
+    if Theme::global(cx).font_size == px(font_size) {
+        return;
+    }
     Theme::global_mut(cx).font_size = px(font_size);
     cx.refresh_windows();
     _ = save_font_size(font_size);
@@ -42,21 +46,23 @@ fn path() -> Result<PathBuf, GuiError> {
         .map_err(|_| GuiError::Settings)
 }
 
-fn read() -> Result<Settings, GuiError> {
-    let text = fs::read_to_string(path()?).map_err(|_| GuiError::Settings)?;
-    serde_json::from_str(&text).map_err(|_| GuiError::Settings)
+fn read() -> Result<Option<Settings>, GuiError> {
+    let text = match fs::read_to_string(path()?) {
+        Ok(text) => text,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(GuiError::Settings),
+    };
+    serde_json::from_str(&text)
+        .map(Some)
+        .map_err(|_| GuiError::Settings)
 }
 
 pub fn load(cx: &mut App) -> Result<Option<Pete>, GuiError> {
-    if !path()?.exists() {
+    let Some(settings) = read()? else {
         return Ok(None);
-    }
-
-    let settings = read()?;
+    };
     Theme::global_mut(cx).font_size = px(settings.font_size);
-    Pete::new(&settings.url, &settings.model)
-        .map(Some)
-        .map_err(GuiError::Pete)
+    Ok(Some(Pete::new(&settings.url, &settings.model)?))
 }
 
 fn save(settings: &Settings) -> Result<(), GuiError> {
@@ -64,8 +70,10 @@ fn save(settings: &Settings) -> Result<(), GuiError> {
     fs::write(path()?, text).map_err(|_| GuiError::Settings)
 }
 
-pub fn save_font_size(font_size: f32) -> Result<(), GuiError> {
-    let mut settings = read()?;
+fn save_font_size(font_size: f32) -> Result<(), GuiError> {
+    let Some(mut settings) = read()? else {
+        return Err(GuiError::Settings);
+    };
     settings.font_size = font_size;
     save(&settings)
 }
@@ -73,7 +81,7 @@ pub fn save_font_size(font_size: f32) -> Result<(), GuiError> {
 pub fn open(
     window: &mut Window,
     cx: &mut App,
-    on_save: impl Fn(Pete, &mut Window, &mut App) + 'static,
+    on_save: impl Fn(Pete, &mut App) + 'static,
 ) {
     let form = cx.new(|cx| SettingsForm::new(Box::new(on_save), window, cx));
     window.open_dialog(cx, move |dialog, _, _| {
@@ -86,7 +94,7 @@ pub fn open(
     });
 }
 
-type OnSave = Box<dyn Fn(Pete, &mut Window, &mut App)>;
+type OnSave = Box<dyn Fn(Pete, &mut App)>;
 
 struct SettingsForm {
     url: Entity<InputState>,
@@ -116,13 +124,13 @@ impl SettingsForm {
         }
 
         let result = Pete::new(&settings.url, &settings.model)
-            .map_err(GuiError::Pete)
+            .map_err(GuiError::from)
             .and_then(|pete| save(&settings).map(|_| pete));
 
         match result {
             Ok(pete) => {
                 window.close_dialog(cx);
-                (self.on_save)(pete, window, cx);
+                (self.on_save)(pete, cx);
             }
             Err(error) => {
                 self.error = Some(error);
@@ -137,7 +145,7 @@ impl Render for SettingsForm {
         v_flex()
             .gap_3()
             .when_some(self.error.as_ref(), |this, error| {
-                this.child(Alert::error("settings-error", message(error)))
+                this.child(Alert::error("settings-error", error.message()))
             })
             .child(t!("settings.url").to_string())
             .child(Input::new(&self.url))
