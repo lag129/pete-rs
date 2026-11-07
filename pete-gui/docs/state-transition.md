@@ -29,5 +29,6 @@ enum GuiError {
 | 設定ファイルの読み込み   | Settings             | アラート表示し、終了する             |
 | 起動（設定ファイルあり） | Pete(Initialization) | アラート表示し、終了する             |
 | 起動（設定ダイアログ）   | Pete(Initialization) | ダイアログにエラー表示し、入力し直す |
+| 履歴読み込み             | Pete(Database)       | ダイアログにエラー表示し、入力し直す |
 | 設定ファイルの作成       | Settings             | ダイアログにエラー表示し、入力し直す |
 | 送信                     | Pete(その他)         | エラー表示し、Idleに戻る             |

@@ -34,5 +34,5 @@ flowchart LR
 
 ## スレッド
 
-- UI上から`pete-core`を非同期処理で呼び出す
+- UI上から`pete-core`の`chat()`を非同期処理で呼び出す
 - `Arc<Mutex<Pete>>`で値を保持し、送信時に複製してバックグラウンドへ渡す

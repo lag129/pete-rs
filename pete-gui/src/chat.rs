@@ -13,7 +13,7 @@ use gpui_kit::{
     App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
     SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
 };
-use pete_core::Pete;
+use pete_core::{Pete, Role};
 use rust_i18n::t;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -63,18 +63,34 @@ impl Chat {
 
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match settings::load() {
-            Ok(Some(pete)) => self.pete = Some(Arc::new(Mutex::new(pete))),
+            Ok(Some(pete)) => self.set_pete(pete),
             Ok(None) => {
                 let chat = cx.entity();
                 settings::open(window, cx, move |pete, _, cx| {
                     chat.update(cx, |chat, cx| {
-                        chat.pete = Some(Arc::new(Mutex::new(pete)));
+                        chat.set_pete(pete);
                         cx.notify();
                     });
                 });
             }
             Err(error) => alert(&error, window, cx),
         }
+    }
+
+    fn set_pete(&mut self, pete: Pete) {
+        match pete.history() {
+            Ok(history) => {
+                self.messages = history
+                    .into_iter()
+                    .map(|history| match history.role {
+                        Role::User => ChatMessage::Prompt(history.content.into()),
+                        Role::Assistant => ChatMessage::Answer(history.content.into()),
+                    })
+                    .collect()
+            }
+            Err(error) => self.error = Some(GuiError::Pete(error)),
+        }
+        self.pete = Some(Arc::new(Mutex::new(pete)));
     }
 
     fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
