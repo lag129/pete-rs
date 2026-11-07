@@ -9,3 +9,4 @@
 - [Input](https://gpui-kit.com/component/input/)
 - [InputGroup](https://gpui-kit.com/component/input-group/)
 - [Message](https://gpui-kit.com/component/message/)
+- [Textarea](https://gpui-kit.com/component/textarea/)

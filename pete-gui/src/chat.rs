@@ -2,8 +2,8 @@ use crate::{GuiError, message, settings};
 use gpui_kit::component::alert::Alert;
 use gpui_kit::component::bubble::{Bubble, BubbleVariant};
 use gpui_kit::component::input::{
-    Input, InputEvent, InputGroup, InputGroupAddon, InputGroupAddonAlignment, InputGroupButton,
-    InputState,
+    InputEvent, InputGroup, InputGroupAddon, InputGroupAddonAlignment, InputGroupButton, Textarea,
+    TextareaState,
 };
 use gpui_kit::component::message::{Message, MessageAlignment, MessageContent};
 use gpui_kit::component::{IconName, WindowExt, v_flex};
@@ -29,7 +29,7 @@ enum ChatMessage {
 pub struct Chat {
     pete: Option<Arc<Mutex<Pete>>>,
     messages: Vec<ChatMessage>,
-    input: Entity<InputState>,
+    input: Entity<TextareaState>,
     status: SendStatus,
     error: Option<GuiError>,
     _subscription: Subscription,
@@ -37,9 +37,15 @@ pub struct Chat {
 
 impl Chat {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("chat.placeholder")));
+        let input = cx.new(|cx| {
+            let mut input = TextareaState::new(window, cx)
+                .auto_grow(1, 6)
+                .placeholder(t!("chat.placeholder"));
+            input.set_submit_on_enter(true, cx);
+            input
+        });
         let subscription = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
-            if let InputEvent::PressEnter { .. } = event {
+            if let InputEvent::PressEnter { shift: false, .. } = event {
                 this.send(window, cx);
             }
         });
@@ -154,7 +160,7 @@ impl Render for Chat {
             })
             .child(
                 InputGroup::new("prompt")
-                    .input(Input::new(&self.input))
+                    .input(Textarea::new(&self.input))
                     .addon(
                         InputGroupAddon::new("send")
                             .align(InputGroupAddonAlignment::InlineEnd)
