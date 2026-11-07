@@ -2,10 +2,10 @@ use crate::{GuiError, message};
 use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{WindowExt, v_flex};
+use gpui_kit::component::{Theme, WindowExt, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
+    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, px,
 };
 use pete_core::Pete;
 use rust_i18n::t;
@@ -14,10 +14,26 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
+pub const DEFAULT_FONT_SIZE: f32 = 16.;
+
+pub fn set_font_size(font_size: f32, cx: &mut App) {
+    let font_size = font_size.clamp(10., 32.);
+    Theme::global_mut(cx).font_size = px(font_size);
+    cx.refresh_windows();
+    _ = save_font_size(font_size);
+}
+
 #[derive(Serialize, Deserialize)]
 struct Settings {
     url: String,
     model: String,
+
+    #[serde(default = "default_font_size")]
+    font_size: f32,
+}
+
+fn default_font_size() -> f32 {
+    DEFAULT_FONT_SIZE
 }
 
 fn path() -> Result<PathBuf, GuiError> {
@@ -26,14 +42,18 @@ fn path() -> Result<PathBuf, GuiError> {
         .map_err(|_| GuiError::Settings)
 }
 
-pub fn load() -> Result<Option<Pete>, GuiError> {
-    let path = path()?;
-    if !path.exists() {
+fn read() -> Result<Settings, GuiError> {
+    let text = fs::read_to_string(path()?).map_err(|_| GuiError::Settings)?;
+    serde_json::from_str(&text).map_err(|_| GuiError::Settings)
+}
+
+pub fn load(cx: &mut App) -> Result<Option<Pete>, GuiError> {
+    if !path()?.exists() {
         return Ok(None);
     }
 
-    let text = fs::read_to_string(path).map_err(|_| GuiError::Settings)?;
-    let settings: Settings = serde_json::from_str(&text).map_err(|_| GuiError::Settings)?;
+    let settings = read()?;
+    Theme::global_mut(cx).font_size = px(settings.font_size);
     Pete::new(&settings.url, &settings.model)
         .map(Some)
         .map_err(GuiError::Pete)
@@ -42,6 +62,12 @@ pub fn load() -> Result<Option<Pete>, GuiError> {
 fn save(settings: &Settings) -> Result<(), GuiError> {
     let text = serde_json::to_string_pretty(settings).map_err(|_| GuiError::Settings)?;
     fs::write(path()?, text).map_err(|_| GuiError::Settings)
+}
+
+pub fn save_font_size(font_size: f32) -> Result<(), GuiError> {
+    let mut settings = read()?;
+    settings.font_size = font_size;
+    save(&settings)
 }
 
 pub fn open(
@@ -83,6 +109,7 @@ impl SettingsForm {
         let settings = Settings {
             url: self.url.read(cx).value().trim().to_string(),
             model: self.model.read(cx).value().trim().to_string(),
+            font_size: Theme::global(cx).font_size.into(),
         };
         if settings.url.is_empty() || settings.model.is_empty() {
             return;

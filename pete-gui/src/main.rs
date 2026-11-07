@@ -1,8 +1,8 @@
 use chat::Chat;
-use gpui_kit::component as gpui_component;
-use gpui_kit::component::set_locale;
+use gpui_kit::component::{Theme, set_locale};
 use gpui_kit::init;
 use gpui_kit::{AppContext, SharedString, WindowOptions, application, assets, open_window};
+use gpui_kit::{KeyBinding, component as gpui_component};
 use pete_core::PeteError;
 use rust_i18n::t;
 
@@ -30,6 +30,7 @@ pub fn message(error: &GuiError) -> SharedString {
 
 fn main() {
     rust_i18n::extend!(gpui_component);
+    gpui_kit::actions!(pete, [ZoomIn, ZoomOut, ResetZoom]);
     match sys_locale::get_locale() {
         Some(locale) if locale.starts_with("ja") => set_locale("ja"),
         _ => set_locale("en"),
@@ -37,6 +38,19 @@ fn main() {
 
     application().with_assets(assets::Assets).run(|cx| {
         init(cx);
+
+        cx.bind_keys([
+            KeyBinding::new("cmd-=", ZoomIn, None),
+            KeyBinding::new("cmd--", ZoomOut, None),
+            KeyBinding::new("cmd-0", ResetZoom, None),
+        ]);
+        cx.on_action(|_: &ZoomIn, cx| {
+            settings::set_font_size(Theme::global(cx).font_size.as_f32() + 1., cx)
+        });
+        cx.on_action(|_: &ZoomOut, cx| {
+            settings::set_font_size(Theme::global(cx).font_size.as_f32() - 1., cx)
+        });
+        cx.on_action(|_: &ResetZoom, cx| settings::set_font_size(settings::DEFAULT_FONT_SIZE, cx));
 
         let (window, chat) = open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| Chat::new(window, cx))

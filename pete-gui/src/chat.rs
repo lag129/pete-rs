@@ -62,7 +62,7 @@ impl Chat {
     }
 
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match settings::load() {
+        match settings::load(cx) {
             Ok(Some(pete)) => self.set_pete(pete),
             Ok(None) => {
                 let chat = cx.entity();
@@ -146,23 +146,21 @@ fn alert(error: &GuiError, window: &mut Window, cx: &mut App) {
 }
 
 fn render_message(index: usize, message: &ChatMessage) -> Message {
-    let (alignment, variant, content) = match message {
-        ChatMessage::Prompt(text) => (
-            MessageAlignment::End,
-            BubbleVariant::Filled,
-            text.clone().into_any_element(),
-        ),
+    let (alignment, bubble) = match message {
+        ChatMessage::Prompt(text) => (MessageAlignment::End, Bubble::new().child(text.clone())),
         ChatMessage::Answer(text) => (
             MessageAlignment::Start,
-            BubbleVariant::Secondary,
-            TextView::markdown(("answer", index), text.clone()).into_any_element(),
+            Bubble::new()
+                .with_variant(BubbleVariant::Secondary)
+                .w_full()
+                .child(TextView::markdown(("answer", index), text.clone())),
         ),
     };
 
     Message::new()
         .flex_shrink_0()
         .alignment(alignment)
-        .content(MessageContent::new().bubble(Bubble::new().with_variant(variant).child(content)))
+        .content(MessageContent::new().bubble(bubble))
 }
 
 impl Render for Chat {
