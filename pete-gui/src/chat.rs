@@ -1,0 +1,171 @@
+use crate::{GuiError, message, settings};
+use gpui_kit::component::alert::Alert;
+use gpui_kit::component::bubble::{Bubble, BubbleVariant};
+use gpui_kit::component::input::{
+    Input, InputEvent, InputGroup, InputGroupAddon, InputGroupAddonAlignment, InputGroupButton,
+    InputState,
+};
+use gpui_kit::component::message::{Message, MessageAlignment, MessageContent};
+use gpui_kit::component::{IconName, WindowExt, v_flex};
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::{
+    App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
+    SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
+};
+use pete_core::Pete;
+use std::sync::{Arc, Mutex, PoisonError};
+
+enum SendStatus {
+    Idle,
+    Sending,
+}
+
+enum ChatMessage {
+    Prompt(SharedString),
+    Answer(SharedString),
+}
+
+pub struct Chat {
+    pete: Option<Arc<Mutex<Pete>>>,
+    messages: Vec<ChatMessage>,
+    input: Entity<InputState>,
+    status: SendStatus,
+    error: Option<GuiError>,
+    _subscription: Subscription,
+}
+
+impl Chat {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("メッセージを入力"));
+        let subscription = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
+            if let InputEvent::PressEnter { .. } = event {
+                this.send(window, cx);
+            }
+        });
+
+        Self {
+            pete: None,
+            messages: Vec::new(),
+            input,
+            status: SendStatus::Idle,
+            error: None,
+            _subscription: subscription,
+        }
+    }
+
+    pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match settings::load() {
+            Ok(Some(pete)) => self.pete = Some(Arc::new(Mutex::new(pete))),
+            Ok(None) => {
+                let chat = cx.entity();
+                settings::open(window, cx, move |pete, _, cx| {
+                    chat.update(cx, |chat, cx| {
+                        chat.pete = Some(Arc::new(Mutex::new(pete)));
+                        cx.notify();
+                    });
+                });
+            }
+            Err(error) => alert(&error, window, cx),
+        }
+    }
+
+    fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(pete) = self.pete.clone() else {
+            return;
+        };
+        if let SendStatus::Sending = self.status {
+            return;
+        }
+        let prompt = self.input.read(cx).value().trim().to_string();
+        if prompt.is_empty() {
+            return;
+        }
+
+        self.input
+            .update(cx, |input, cx| input.set_value("", window, cx));
+        self.messages
+            .push(ChatMessage::Prompt(prompt.clone().into()));
+        self.status = SendStatus::Sending;
+        self.error = None;
+        cx.notify();
+
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    pete.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .chat(&prompt)
+                })
+                .await;
+
+            _ = this.update(cx, |this, cx| {
+                match result {
+                    Ok(answer) => this.messages.push(ChatMessage::Answer(answer.into())),
+                    Err(error) => this.error = Some(GuiError::Pete(error)),
+                }
+                this.status = SendStatus::Idle;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+}
+
+fn alert(error: &GuiError, window: &mut Window, cx: &mut App) {
+    let message = message(error);
+    window.open_alert_dialog(cx, move |alert, _, _| {
+        alert
+            .title(message)
+            .keyboard(false)
+            .on_close(|_, _, cx| cx.quit())
+    });
+}
+
+fn render_message(message: &ChatMessage) -> Message {
+    let (alignment, variant, text) = match message {
+        ChatMessage::Prompt(text) => (MessageAlignment::End, BubbleVariant::Filled, text),
+        ChatMessage::Answer(text) => (MessageAlignment::Start, BubbleVariant::Secondary, text),
+    };
+
+    Message::new().alignment(alignment).content(
+        MessageContent::new().bubble(Bubble::new().with_variant(variant).child(text.clone())),
+    )
+}
+
+impl Render for Chat {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let sending = matches!(self.status, SendStatus::Sending);
+
+        v_flex()
+            .size_full()
+            .p_4()
+            .gap_4()
+            .child(
+                v_flex()
+                    .id("messages")
+                    .flex_1()
+                    .gap_3()
+                    .overflow_y_scroll()
+                    .children(self.messages.iter().map(render_message)),
+            )
+            .when_some(self.error.as_ref(), |this, error| {
+                this.child(Alert::error("send-error", message(error)))
+            })
+            .child(
+                InputGroup::new("prompt")
+                    .input(Input::new(&self.input))
+                    .addon(
+                        InputGroupAddon::new("send")
+                            .align(InputGroupAddonAlignment::InlineEnd)
+                            .child(
+                                InputGroupButton::new("send")
+                                    .icon(IconName::ArrowUp)
+                                    .loading(sending)
+                                    .on_click(
+                                        cx.listener(|this, _, window, cx| this.send(window, cx)),
+                                    ),
+                            ),
+                    ),
+            )
+    }
+}
