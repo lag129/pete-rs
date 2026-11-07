@@ -1,28 +1,40 @@
 use chat::Chat;
+use gpui_kit::component as gpui_component;
+use gpui_kit::component::set_locale;
 use gpui_kit::init;
-use gpui_kit::{AppContext, WindowOptions, application, assets, open_window};
+use gpui_kit::{AppContext, SharedString, WindowOptions, application, assets, open_window};
 use pete_core::PeteError;
+use rust_i18n::t;
 
 mod chat;
 mod settings;
+
+rust_i18n::i18n!("locales", fallback = "en");
 
 pub enum GuiError {
     Settings,
     Pete(PeteError),
 }
 
-pub fn message(error: &GuiError) -> &'static str {
+pub fn message(error: &GuiError) -> SharedString {
     match error {
-        GuiError::Settings => "設定ファイルを読み書きできませんでした。",
-        GuiError::Pete(PeteError::Connection) => "ローカルLLMに接続できませんでした。",
-        GuiError::Pete(PeteError::ModelNotFound) => "モデルが見つかりませんでした。",
-        GuiError::Pete(PeteError::Timeout) => "応答を待つ間にタイムアウトしました。",
-        GuiError::Pete(PeteError::Database) => "会話の履歴にアクセスできませんでした。",
-        GuiError::Pete(PeteError::Initialization) => "Peteを起動できませんでした。",
+        GuiError::Settings => t!("error.settings"),
+        GuiError::Pete(PeteError::Connection) => t!("error.connection"),
+        GuiError::Pete(PeteError::ModelNotFound) => t!("error.model_not_found"),
+        GuiError::Pete(PeteError::Timeout) => t!("error.timeout"),
+        GuiError::Pete(PeteError::Database) => t!("error.database"),
+        GuiError::Pete(PeteError::Initialization) => t!("error.initialization"),
     }
+    .into()
 }
 
 fn main() {
+    rust_i18n::extend!(gpui_component);
+    match sys_locale::get_locale() {
+        Some(locale) if locale.starts_with("ja") => set_locale("ja"),
+        _ => set_locale("en"),
+    }
+
     application().with_assets(assets::Assets).run(|cx| {
         init(cx);
 

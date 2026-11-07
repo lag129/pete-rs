@@ -13,6 +13,7 @@ use gpui_kit::{
     SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
 };
 use pete_core::Pete;
+use rust_i18n::t;
 use std::sync::{Arc, Mutex, PoisonError};
 
 enum SendStatus {
@@ -36,7 +37,7 @@ pub struct Chat {
 
 impl Chat {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("メッセージを入力"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("chat.placeholder")));
         let subscription = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
             if let InputEvent::PressEnter { .. } = event {
                 this.send(window, cx);
@@ -115,7 +116,7 @@ fn alert(error: &GuiError, window: &mut Window, cx: &mut App) {
     let message = message(error);
     window.open_alert_dialog(cx, move |alert, _, _| {
         alert
-            .title(message)
+            .title(message.clone())
             .keyboard(false)
             .on_close(|_, _, cx| cx.quit())
     });

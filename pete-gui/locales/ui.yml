@@ -1,0 +1,50 @@
+_version: 2
+settings:
+  title:
+    en: Settings
+    ja: 設定
+  url:
+    en: URL
+    ja: URL
+  model:
+    en: Model
+    ja: モデル
+  save:
+    en: Save
+    ja: 保存
+chat:
+  placeholder:
+    en: Type a message
+    ja: メッセージを入力
+error:
+  settings:
+    en: Could not read or write the settings file.
+    ja: 設定ファイルを読み書きできませんでした。
+  connection:
+    en: Could not connect to the local LLM.
+    ja: ローカルLLMに接続できませんでした。
+  model_not_found:
+    en: Model not found.
+    ja: モデルが見つかりませんでした。
+  timeout:
+    en: Timeout occurred while waiting for message.
+    ja: 応答を待つ間にタイムアウトしました。
+  database:
+    en: Could not access the conversation history.
+    ja: 会話の履歴にアクセスできませんでした。
+  initialization:
+    en: Could not start Pete.
+    ja: Peteを起動できませんでした。
+gpui_component:
+  Dialog:
+    ok:
+      ja: OK
+  Input:
+    Cut:
+      ja: 切り取り
+    Copy:
+      ja: コピー
+    Paste:
+      ja: ペースト
+    Select All:
+      ja: すべてを選択

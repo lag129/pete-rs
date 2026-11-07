@@ -8,6 +8,7 @@ use gpui_kit::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
 };
 use pete_core::Pete;
+use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 use std::env;
 use std::fs;
@@ -51,7 +52,7 @@ pub fn open(
     let form = cx.new(|cx| SettingsForm::new(Box::new(on_save), window, cx));
     window.open_dialog(cx, move |dialog, _, _| {
         dialog
-            .title("設定")
+            .title(t!("settings.title").to_string())
             .close_button(false)
             .overlay_closable(false)
             .keyboard(false)
@@ -111,14 +112,14 @@ impl Render for SettingsForm {
             .when_some(self.error.as_ref(), |this, error| {
                 this.child(Alert::error("settings-error", message(error)))
             })
-            .child("URL")
+            .child(t!("settings.url").to_string())
             .child(Input::new(&self.url))
-            .child("モデル")
+            .child(t!("settings.model").to_string())
             .child(Input::new(&self.model))
             .child(
                 Button::new("save")
                     .primary()
-                    .label("保存")
+                    .label(t!("settings.save"))
                     .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
             )
     }

@@ -29,6 +29,8 @@ flowchart LR
 - gpui-kit
 - serde
 - serde_json
+- rust-i18n
+- sys-locale
 
 ## スレッド
 
