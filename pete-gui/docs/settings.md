@@ -5,7 +5,8 @@
 ```json
 {
   "url": "http://localhost:8080",
-  "model": "model-name"
+  "model": "model-name",
+  "font_size": 16
 }
 ```
 
@@ -14,8 +15,13 @@
 struct Settings {
     url: String,
     model: String,
+
+    #[serde(default = "default_font_size")]
+    font_size: f32,
 }
 ```
+
+- `font_size`がなければ16とする
 
 ## 起動時
 
