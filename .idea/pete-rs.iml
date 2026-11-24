@@ -5,6 +5,7 @@
       <sourceFolder url="file://$MODULE_DIR$/pete-cli/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/pete-core/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/pete-gui/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/.claude" />
       <excludeFolder url="file://$MODULE_DIR$/.claude/.cc-writes" />
       <excludeFolder url="file://$MODULE_DIR$/pete-core/target" />

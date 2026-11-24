@@ -81,6 +81,7 @@ impl Llm {
         let client = Client::builder()
             .timeout(Duration::from_secs(300))
             .redirect(Policy::none())
+            .no_proxy()
             .build()
             .map_err(|_| PeteError::Initialization)?;
 

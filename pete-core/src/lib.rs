@@ -1,5 +1,5 @@
 pub use crate::error::PeteError;
-use crate::history::Role;
+pub use crate::history::{History, Role};
 use crate::llm::{Llm, Message, Reply};
 use rusqlite::Connection;
 use std::env;
@@ -74,6 +74,10 @@ impl Pete {
         let answer = reply.content.unwrap_or_default();
         history::save(&mut self.conn, &prompt, &answer)?;
         Ok(answer)
+    }
+
+    pub fn history(&self) -> Result<Vec<History>, PeteError> {
+        Ok(history::get_recent(&self.conn)?)
     }
 }
 
